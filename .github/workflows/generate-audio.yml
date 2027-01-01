@@ -1,5 +1,4 @@
-
-name: Muse Noir Audio Generator
+name: Muse Noir Video Generator
 
 on:
   workflow_dispatch:
@@ -8,7 +7,7 @@ permissions:
   contents: read
 
 jobs:
-  generate-audio:
+  generate-video:
     runs-on: ubuntu-latest
 
     steps:
@@ -23,12 +22,31 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
       - name: Generate horror narration
         run: python main.py
+
+      - name: Generate video from audio
+        run: |
+          mkdir -p output
+          BG_IMG=$(find assets -maxdepth 1 -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \) | sort | head -n 1)
+          echo "Using background: $BG_IMG"
+          ffmpeg -y -loop 1 -i "$BG_IMG" -i audio/narration.mp3 \
+            -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,format=yuv420p" \
+            -c:v libx264 -tune stillimage -c:a aac -b:a 192k -shortest output/final_video.mp4
 
       - name: Save generated audio
         uses: actions/upload-artifact@v4
         with:
           name: muse-noir-narration
           path: audio/narration.mp3
+
+      - name: Save generated video
+        uses: actions/upload-artifact@v4
+        with:
+          name: muse-noir-video
+          path: output/final_video.mp4
+          
           
